@@ -14,6 +14,8 @@ let secretsCount = 0;
 let duplicatesCount = 4;
 let payloadSeq = 7125;
 let incidents = [];
+let streamKind = 'team-simulated';
+let streamSource = 'HTTP endpoint';
 
 function getActiveFault() {
   if (activeFault && Date.now() > faultUntil) {
@@ -136,6 +138,21 @@ module.exports = async function handler(req, res) {
   }
 
   // ---------------------------------------------------------------------------
+  // 2b. STREAM SWITCH: /collector-api/stream/switch
+  // ---------------------------------------------------------------------------
+  if (req.method === 'POST' && pathname === '/collector-api/stream/switch') {
+    const body = await parseBody();
+    const nextSource = body.source || body.kind || 'simulated';
+    streamKind = nextSource === 'organizer' ? 'organizer' : nextSource === 'jsonl' ? 'jsonl' : 'team-simulated';
+    streamSource = nextSource === 'organizer'
+      ? (body.url || 'Organizer stream')
+      : nextSource === 'jsonl'
+      ? (body.path || 'JSONL file tailer')
+      : 'HTTP endpoint';
+    return send(200, { ok: true, kind: streamKind, source: streamSource });
+  }
+
+  // ---------------------------------------------------------------------------
   // 3. COLLECTOR DELIVERY INTEGRITY: /collector-api/delivery
   // ---------------------------------------------------------------------------
   if (pathname === '/collector-api/delivery') {
@@ -172,8 +189,8 @@ module.exports = async function handler(req, res) {
         config_hash: 'e55779e360fd'
       },
       stream: {
-        kind: 'team-simulated',
-        source: 'HTTP endpoint',
+        kind: streamKind,
+        source: streamSource,
         connected: true,
         events: 135400 + payloadSeq,
         unmapped: 0,
